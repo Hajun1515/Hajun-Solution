@@ -1,0 +1,76 @@
+const KEY='jadwal2027';
+const iso=d=>d.toLocaleDateString('sv'), add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const monday=d=>add(d,-(d.getDay()+6)%7), dow=d=>(d.getDay()+6)%7, fmt=n=>+n.toFixed(2);
+const SUBS={UTBK:['Penalaran Umum','Pengetahuan & Pemahaman Umum','Bacaan & Menulis','Pengetahuan Kuantitatif','Literasi Bahasa Inggris','Literasi Ilmu Pengetahuan','Penalaran Matematika'],SKD:['TWK','TIU','TKP'],STIS:['Matematika']};
+const SHORT={UTBK:['PU','PPU','PBM','PK','LBING','LIP','PM'],SKD:['TWK','TIU','TKP'],STIS:['MTK']};
+const COLORS=['#bcd6ff','#ffd9a8','#cfc5ff','#a8ecff','#ffc2cf','#c9efc0','#ffe68a'];
+const MENU={home:'Beranda',jadwal:'Jadwal',skor:'Skor',peta:'Peta'};
+const kindOf=s=>s[3]||(/skd/i.test(s[1])?'SKD':/stis|mtk/i.test(s[1])?'STIS':'UTBK');
+function tasksFor(d){const p=d>new Date(2027,3,30)?'sekdin':'utbk';
+  return (p=='utbk'?utbk:sekdin)[dow(d)].map((x,n)=>{const m=x[0].match(/^(\d\d\.\d\d) (.*)/),title=m?m[2]:x[0];
+    return {id:[iso(monday(d)),p,dow(d),n].join('-'),date:iso(d),time:m?m[1]:'Fleksibel',title,sub:leveled(title,x[1],d)}})}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.check&&Array.isArray(d.scores))return{notes:{},...d}}catch(e){}return{check:{},notes:{},scores:[]}}
+const emptyForm=()=>({date:iso(new Date()),name:'',values:{}});
+
+const app=Vue.createApp({
+  data:()=>({SUBS,MENU,peta,view:'home',kind:'UTBK',query:'',selected:new Date(),data:load(),form:emptyForm(),message:'',user:null,email:'',password:'',syncStatus:'Belum masuk'}),
+  watch:{data:{deep:true,handler(v){try{localStorage.setItem(KEY,JSON.stringify(v));this.say('Tersimpan');window.Sync&&Sync.changed()}catch(e){this.say('Tidak bisa menyimpan di browser ini')}}}},
+  computed:{
+    countdown(){const n=Math.ceil((new Date(2027,3,20)-new Date())/864e5);return n>0?n+' hari menuju UTBK':'Fokus tes kedinasan'},
+    levelName(){return LEVEL[levelOf(new Date())]},
+    quote(){const n=new Date();return QUOTES[Math.floor((n-n.getTimezoneOffset()*6e4)/864e5)%QUOTES.length]},
+    weekTasks(){return Array.from({length:7},(_,i)=>tasksFor(add(monday(new Date()),i))).flat()},
+    found(){const q=this.query.toLowerCase();return q?this.weekTasks.filter(t=>(t.title+' '+t.sub).toLowerCase().includes(q)):tasksFor(new Date())},
+    heat(){const start=add(monday(new Date()),-91);return Array.from({length:98},(_,i)=>{const d=add(start,i),n=tasksFor(d).filter(t=>this.data.check[t.id]).length;return{date:iso(d),style:n?{background:'var(--dark)',opacity:.35+n*.22}:{}}})},
+    progress(){return [['UTBK','PK|PM|PU|PPU|Literasi'],['Matematika STIS','Matematika|MTL|Geometri|Bangun'],['SKD','SKD']].map(([name,keys])=>{const list=this.weekTasks.filter(t=>new RegExp(keys).test(t.title)),done=list.filter(t=>this.data.check[t.id]).length;return{name,done,all:list.length,pct:list.length?done/list.length*100:0}})},
+    monthName(){return this.selected.toLocaleDateString('id-ID',{month:'long',year:'numeric'})},
+    weekDays(){return days.map((n,i)=>{const d=add(monday(this.selected),i);return{key:iso(d),date:d,name:n.slice(0,3),number:d.getDate(),active:iso(d)==iso(this.selected)}})},
+    scheduled(){return tasksFor(this.selected)},
+    rows(){return this.data.scores.filter(s=>kindOf(s)==this.kind&&isFinite(s[2])).sort((a,b)=>a[0].localeCompare(b[0]))},
+    latest(){return this.rows.filter(r=>r[4]).at(-1)},
+    subtests(){return SUBS[this.kind].map((name,i)=>{const rows=this.rows.filter(r=>r[4]&&r[4][name]!=null).map(r=>[r[0],r[1],r[4][name]]);
+      const value=this.latest?this.latest[4][name]:null,max=this.kind=='SKD'?[150,175,225][i]:Math.max(1000,value),ratio=value==null?0:Math.min(1,value/max);
+      return{name,rows,value,ratio,short:SHORT[this.kind][i],color:COLORS[i],pill:value==null?'#ddd':ratio<.4?'#ffcdb8':ratio<.6?'#fff0a8':'#cdeeb0'}})},
+    result(){const v=SUBS[this.kind].map(n=>this.form.values[n]);if(v.some(x=>x===undefined||x===''))return null;const sum=v.reduce((a,b)=>a+ +b,0);return{sum,avg:sum/v.length}},
+    summary(){const r=this.result;return r?(this.kind=='SKD'?'Total '+fmt(r.sum)+', ':'')+'Rata-rata '+fmt(r.avg):'Isi semua subtes'}
+  },
+  methods:{
+    login(){window.Sync&&Sync.login(this.email,this.password);this.password=''},
+    logout(){Sync.logout()},
+    say(t){this.message=t;clearTimeout(this.timer);this.timer=setTimeout(()=>this.message='',1500)},
+    openSchedule(){this.selected=new Date();this.view='jadwal'},
+    shift(n){this.selected=add(this.selected,n)},
+    setKind(k){this.kind=k;this.form=emptyForm()},
+    addScore(){const r=this.result;if(!r||!this.form.date)return this.say('Lengkapi tanggal dan semua subtes');
+      const detail=Object.fromEntries(SUBS[this.kind].map(n=>[n,+this.form.values[n]]));
+      this.data.scores.push([this.form.date,this.form.name||'Tryout',fmt(this.kind=='SKD'?r.sum:r.avg),this.kind,detail]);this.form=emptyForm()},
+    removeScore(r){if(confirm('Hapus skor ini?'))this.data.scores.splice(this.data.scores.indexOf(r),1)},
+    backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(this.data)],{type:'application/json'}));a.download='cadangan-jadwal.json';a.click()},
+    async restore(e){try{const d=JSON.parse(await e.target.files[0].text());if(!d.check||!Array.isArray(d.scores))throw 0;this.data={notes:{},...d}}catch(err){alert('File ini bukan cadangan jadwal.')}}
+  }
+});
+
+app.component('task-card',{props:['task','data','notes'],data:()=>({open:false}),
+  computed:{status(){if(this.data.check[this.task.id])return'Selesai';const t=iso(new Date());if(this.task.date!=t)return this.task.date>t?'Akan datang':'Terlewat';
+    return this.task.time<=new Date().toTimeString().slice(0,5).replace(':','.')?'Sedang berjalan':'Akan datang'}},
+  template:`<div class="card task" :class="{done:data.check[task.id]}"><div><b>{{task.title}}</b><div class="mute">{{status}} · {{task.time}}</div><div>{{task.sub}}</div>
+  <template v-if="notes"><textarea v-if="open||data.notes[task.id]" v-model="data.notes[task.id]" placeholder="Catatan"></textarea><button v-else @click="open=true">Tambah catatan</button></template></div>
+  <input type="checkbox" v-model="data.check[task.id]" :aria-label="'Selesai: '+task.title"></div>`});
+
+app.component('trend-chart',{props:['rows'],
+  computed:{points(){const list=this.rows.slice(-8),max=Math.max(...list.map(r=>+r[2]),1);return list.map((r,i)=>{const x=list.length<2?170:30+i*280/(list.length-1),y=145-r[2]/max*120;return{x,y,value:r[2],label:r[0].slice(5)}})},
+    change(){const r=this.rows;if(r.length<2)return'';const d=fmt(r.at(-1)[2]-r.at(-2)[2]);return'Perubahan terakhir: '+(d>0?'+':'')+d}},
+  template:`<p v-if="!rows.length">Belum ada nilai.</p><div v-else><svg viewBox="0 0 340 180">
+  <rect v-for="p in points" :x="p.x-9" :y="p.y" width="18" :height="145-p.y" rx="4" style="fill:var(--line)"/>
+  <polyline pathLength="1" :points="points.map(p=>p.x+','+p.y).join(' ')" style="fill:none;stroke:var(--acc);stroke-width:2"/>
+  <g v-for="p in points"><circle :cx="p.x" :cy="p.y" r="4" style="fill:var(--acc)"/><text :x="p.x" :y="p.y-8" text-anchor="middle">{{p.value}}</text><text :x="p.x" y="162" text-anchor="middle">{{p.label}}</text></g>
+  </svg><div>{{change}}</div></div>`});
+
+app.component('radar-chart',{props:['items'],
+  methods:{point(i,r){const a=i/this.items.length*2*Math.PI-Math.PI/2;return[150+Math.cos(a)*r,138+Math.sin(a)*r]},
+    ring(radius){return this.items.map((s,i)=>this.point(i,typeof radius=='number'?radius:s.ratio*100)).join(' ')}},
+  template:`<svg viewBox="0 0 300 270"><polygon v-for="r in [20,40,60,80,100]" :points="ring(r)" style="fill:none;stroke:#3b9cf0"/>
+  <g v-for="(s,i) in items"><line x1="150" y1="138" :x2="point(i,100)[0]" :y2="point(i,100)[1]" style="stroke:#3b9cf0"/><text :x="point(i,118)[0]" :y="point(i,118)[1]+4" text-anchor="middle">{{s.short}}</text></g>
+  <polygon :points="ring()" style="fill:#e8303f44;stroke:#e8303f;stroke-width:2"/></svg>`});
+
+const vm=app.mount('#app');
