@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jadwal belajar 2027</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" v-cloak :class="{home:view=='home'}">
+  <div id="toast" role="status" :class="{show:message}">{{message}}</div>
+  <div id="wrap" class="anim">
+    <section id="home">
+      <div class="top"><h1>Halo, semangat belajar</h1><button @click="openSchedule">Jadwal</button></div>
+      <div class="mute">{{countdown}}</div>
+      <div class="card"><b>{{levelName}}</b><div>{{quote}}</div></div>
+      <input id="search" type="search" placeholder="Cari materi minggu ini" v-model="query">
+      <div class="card line">
+        <div><b>Aktivitasmu</b><br><button class="dark" @click="view='skor'">Lihat skor</button></div>
+        <div class="heat"><i v-for="h in heat" :key="h.date" :title="h.date" :style="h.style"></i></div>
+      </div>
+      <h2>Progres</h2>
+      <div class="scroll"><div class="card" v-for="p in progress" :key="p.name"><b>{{p.name}}</b><div class="mute">{{p.done}} dari {{p.all}} sesi minggu ini</div><div class="bar"><i :style="{width:p.pct+'%'}"></i></div></div></div>
+      <h2>Tugas hari ini</h2>
+      <task-card v-for="t in found" :key="t.id" :task="t" :data="data"></task-card>
+      <p v-if="!found.length">Tidak ada yang cocok minggu ini.</p>
+    </section>
+
+    <section id="side" :key="view">
+      <template v-if="view=='skor'">
+        <h1>Skor tryout</h1>
+        <div class="tabs"><button v-for="(v,k) in SUBS" :key="k" :class="{dark:kind==k}" @click="setKind(k)">{{k}}</button></div>
+        <div class="card" v-if="latest && SUBS[kind].length>2"><b>Profil nilai: {{latest[1]}}</b><radar-chart :items="subtests"></radar-chart></div>
+        <div class="card"><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows"></trend-chart></div>
+        <h2>Nilai per subtes</h2>
+        <details class="card subrow" v-for="s in subtests" :key="s.name">
+          <summary><span class="ico" :style="{background:s.color}">{{s.short}}</span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
+          <div class="inner"><trend-chart :rows="s.rows"></trend-chart></div>
+        </details>
+        <div class="card form">
+          <b>Catat skor {{kind}}</b>
+          <input type="date" v-model="form.date" aria-label="Tanggal">
+          <input v-model="form.name" placeholder="Nama tryout">
+          <label class="sub" v-for="n in SUBS[kind]" :key="n"><span>{{n}}</span><input type="number" step="any" v-model="form.values[n]"></label>
+          <b>{{summary}}</b>
+          <button class="dark" @click="addScore">Simpan skor</button>
+        </div>
+        <div class="card" v-for="r in [...rows].reverse()" :key="data.scores.indexOf(r)">
+          <div class="line"><div><b>{{r[1]}}: {{r[2]}}</b><div class="mute">{{r[0]}}</div></div><button @click="removeScore(r)">Hapus</button></div>
+          <details v-if="r[4]"><summary>Lihat nilai subtes</summary><div v-for="(v,k) in r[4]" :key="k">{{k}}: {{v}}</div></details>
+        </div>
+      </template>
+
+      <template v-else-if="view=='peta'">
+        <h1>Peta 2027</h1>
+        <label class="card line" v-for="p in peta" :key="p[0]"><div><b>{{p[0]}}</b><div>{{p[1]}}</div></div><input type="checkbox" v-model="data.check['peta-'+p[0]]"></label>
+        <h2>Sinkronisasi</h2>
+        <div class="card form"><div>{{syncStatus}}</div>
+          <template v-if="user"><div>Masuk sebagai {{user.email}}</div><button @click="logout">Keluar</button></template>
+          <template v-else><input type="email" v-model="email" placeholder="Email" autocomplete="username"><input type="password" v-model="password" placeholder="Kata sandi" autocomplete="current-password" @keyup.enter="login"><button class="dark" @click="login">Masuk</button></template>
+        </div>
+        <h2>Cadangan data</h2>
+        <div class="card form"><button @click="backup">Unduh cadangan</button><label>Pulihkan cadangan <input type="file" accept=".json" @change="restore"></label></div>
+      </template>
+
+      <template v-else>
+        <div class="top"><button @click="shift(-7)" aria-label="Minggu lalu">‹</button><h1>{{monthName}}</h1><button @click="shift(7)" aria-label="Minggu depan">›</button></div>
+        <div class="week"><button v-for="d in weekDays" :key="d.key" :class="{dark:d.active}" @click="selected=d.date">{{d.name}}<br>{{d.number}}</button></div>
+        <div class="slot" v-for="t in scheduled" :key="t.id"><span>{{t.time=='Fleksibel'?'Bebas':t.time}}</span><task-card :task="t" :data="data" :notes="true"></task-card></div>
+      </template>
+    </section>
+  </div>
+  <nav><button v-for="(label,key) in MENU" :key="key" :class="{dark:view==key}" @click="view=key">{{label}}</button></nav>
+</div>
+<script src="js/vue.global.prod.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/sync.js"></script>
+</body>
+</html>
