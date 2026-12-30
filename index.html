@@ -5,49 +5,88 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hajun Solutions</title>
 <link rel="stylesheet" href="css/style.css">
-    <link rel="icon" type="image/jpeg" href="image/hajun.jpeg">
+<link rel="icon" type="image/jpeg" href="image/hajun.jpeg">
 </head>
 <body>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
 <div id="app" v-cloak>
   <div id="toast" role="status" :class="{show:message}">{{message}}</div>
   <div id="wrap" class="anim">
     <transition name="fade" mode="out-in">
     <section id="home" key="home" v-if="view=='home'">
-      <div class="top"><h1>Halo, semangat belajar</h1><button @click="openSchedule">Jadwal</button></div>
-      <div class="count">{{countdown}}</div>
+      <div class="top">
+        <h1>Halo, semangat belajar</h1>
+        <div class="top-actions">
+          <button class="icon-btn" @click="toggleMute" :aria-label="muted ? 'Nyalakan suara' : 'Matikan suara'" :title="muted ? 'Suara mati' : 'Suara aktif'">
+            <svg v-if="!muted" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg v-else viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+          </button>
+          <button @click="openSchedule">Jadwal</button>
+        </div>
+      </div>
+      <div class="count">{{countdownText}}</div>
       <div class="mute">{{levelName}}</div>
-      <h2>Tugas hari ini</h2>
-      <task-card v-for="t in todayTasks" :key="t.id" :task="t" :data="data"></task-card>
+
+      <div class="line" style="margin-top:18px;margin-bottom:8px">
+        <h2 style="margin:0">Tugas hari ini</h2>
+        <span class="badge-mini" v-if="todayTasks.length">{{todayDoneCount}}/{{todayTasks.length}} selesai</span>
+      </div>
+
+      <task-card v-for="(t, idx) in todayTasks" :key="t.id" :task="t" :data="data" :index="idx" @toggled="onTaskToggle"></task-card>
+
       <h2>Minggu ini</h2>
       <div class="dots"><div v-for="d in dots" :key="d.name"><i :class="{on:d.on,now:d.now}" :title="d.title"></i><span>{{d.name}}</span></div></div>
-      <div class="meter" v-for="p in progress" :key="p.name"><span>{{p.name}}</span><div class="bar"><i :style="{width:p.pct+'%'}"></i></div><span>{{p.done}}/{{p.all}}</span></div>
-      <button class="dark wide" @click="view='skor'">Lihat skor</button>
-      <p class="mute">{{quote}}</p>
+      <div class="meter" v-for="p in progress" :key="p.name">
+        <span>{{p.name}}</span>
+        <div class="bar"><i :style="{width:p.animPct+'%'}"></i></div>
+        <span>{{p.animDone}}/{{p.all}}</span>
+      </div>
+      <button class="dark wide" @click="switchView('skor')">Lihat skor</button>
+      <p class="mute" style="margin-top:14px">{{quote}}</p>
     </section>
 
     <section id="akun" key="akun" v-else-if="view=='akun'">
-      <h1>{{user?'Akun':'Masuk'}}</h1>
-      <div class="card form">
+      <div class="top">
+        <h1>{{user?'Akun':'Masuk'}}</h1>
+        <button class="icon-btn" @click="toggleMute" :aria-label="muted ? 'Nyalakan suara' : 'Matikan suara'">
+          <svg v-if="!muted" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg v-else viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+        </button>
+      </div>
+      <div class="card form tilt-card" v-tilt>
         <template v-if="user"><div>Masuk sebagai {{user.email}}</div><button @click="logout">Keluar</button></template>
-        <template v-else><input type="email" v-model="email" placeholder="Email" autocomplete="username"><input type="password" v-model="password" placeholder="Kata sandi" autocomplete="current-password" @keyup.enter="login"><button class="dark" @click="login">Masuk</button><button @click="view='home'">Lanjut tanpa login</button></template>
+        <template v-else><input type="email" v-model="email" placeholder="Email" autocomplete="username"><input type="password" v-model="password" placeholder="Kata sandi" autocomplete="current-password" @keyup.enter="login"><button class="dark" @click="login">Masuk</button><button @click="switchView('home')">Lanjut tanpa login</button></template>
         <div class="mute">{{syncStatus}}</div>
+      </div>
+      <div class="card line tilt-card" v-tilt>
+        <div>
+          <b>Efek Suara Interaktif</b>
+          <div class="mute">{{muted ? 'Mode senyap aktif (cocok di perpustakaan/kelas)' : 'Suara klik, centang, & timer aktif'}}</div>
+        </div>
+        <button @click="toggleMute">{{muted ? 'Nyalakan' : 'Matikan'}}</button>
       </div>
     </section>
 
     <section id="side" v-else :key="view">
       <template v-if="view=='skor'">
-        <h1>Skor tryout</h1>
+        <div class="top">
+          <h1>Skor tryout</h1>
+          <button class="icon-btn" @click="toggleMute" :aria-label="muted ? 'Nyalakan suara' : 'Matikan suara'">
+            <svg v-if="!muted" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg v-else viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+          </button>
+        </div>
         <div class="tabs"><button v-for="(v,k) in SUBS" :key="k" :class="{dark:kind==k}" @click="setKind(k)">{{k}}</button></div>
-        <div class="card" v-if="latest && SUBS[kind].length>2"><b>Profil nilai: {{latest[1]}}</b><radar-chart :items="subtests"></radar-chart></div>
-        <div class="card"><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows" :paint="rowColor"></trend-chart></div>
-        <div class="card" v-if="kind=='UTBK'"><label class="sub"><span>Target skor UTBK-mu</span><input type="number" :value="target" @change="setTarget($event.target.value)"></label><div class="mute">Hijau: capai target. Kuning: kurang maksimal 100. Merah: lebih jauh. Ini target pribadi, bukan passing grade resmi.</div></div>
-        <div class="card mute" v-if="kind=='SKD'">Ambang batas sekdin 2026: TWK 65, TIU 80, TKP 156. Hijau lolos, merah belum.</div>
+        <div class="card tilt-card" v-tilt v-if="latest && SUBS[kind].length>2"><b>Profil nilai: {{latest[1]}}</b><radar-chart :items="subtests"></radar-chart></div>
+        <div class="card tilt-card" v-tilt><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows" :paint="rowColor"></trend-chart></div>
+        <div class="card tilt-card" v-tilt v-if="kind=='UTBK'"><label class="sub"><span>Target skor UTBK-mu</span><input type="number" :value="target" @change="setTarget($event.target.value)"></label><div class="mute">Hijau: capai target. Kuning: kurang maksimal 100. Merah: lebih jauh. Ini target pribadi, bukan passing grade resmi.</div></div>
+        <div class="card mute tilt-card" v-tilt v-if="kind=='SKD'">Ambang batas sekdin 2026: TWK 65, TIU 80, TKP 156. Hijau lolos, merah belum.</div>
         <h2>Nilai per subtes</h2>
-        <details class="card subrow" v-for="s in subtests" :key="s.name">
+        <details class="card subrow tilt-card" v-tilt v-for="(s, idx) in subtests" :key="s.name" :style="{'--stagger': idx}" @toggle="onDetailToggle">
           <summary><span class="ico" :style="{background:s.color}" role="img" :aria-label="s.short"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[s.short]"></path></svg></span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
           <div class="inner"><trend-chart :rows="s.rows" :paint="r=>color(s.name,r[2])"></trend-chart></div>
         </details>
-        <div class="card form">
+        <div class="card form tilt-card" v-tilt>
           <b>Catat skor {{kind}}</b>
           <input type="date" v-model="form.date" aria-label="Tanggal">
           <input v-model="form.name" placeholder="Nama tryout">
@@ -55,32 +94,45 @@
           <b>{{summary}}</b>
           <button class="dark" @click="addScore">Simpan skor</button>
         </div>
-        <div class="card" v-for="r in [...rows].reverse()" :key="data.scores.indexOf(r)">
+        <div class="card tilt-card" v-tilt v-for="r in [...rows].reverse()" :key="data.scores.indexOf(r)">
           <div class="line"><div><b>{{r[1]}}</b> <span class="pill score" :style="{background:rowColor(r)}">{{r[2]}}</span><div class="mute">{{r[0]}}</div></div><button @click="removeScore(r)">Hapus</button></div>
-          <details v-if="r[4]"><summary>Lihat nilai subtes</summary><div class="line val" v-for="n in SUBS[kind].filter(n=>n in r[4])" :key="n"><span>{{n}}</span><span class="pill" :style="{background:color(n,r[4][n])}">{{r[4][n]}}</span></div></details>
+          <details v-if="r[4]" @toggle="onDetailToggle"><summary>Lihat nilai subtes</summary><div class="line val" v-for="n in SUBS[kind].filter(n=>n in r[4])" :key="n"><span>{{n}}</span><span class="pill" :style="{background:color(n,r[4][n])}">{{r[4][n]}}</span></div></details>
         </div>
       </template>
 
       <template v-else-if="view=='peta'">
-        <h1>Peta 2027</h1>
-        <label class="card line" v-for="p in peta" :key="p[0]"><div><b>{{p[0]}}</b><div>{{p[1]}}</div></div><input type="checkbox" v-model="data.check['peta-'+p[0]]"></label>
+        <div class="top">
+          <h1>Peta 2027</h1>
+          <button class="icon-btn" @click="toggleMute" :aria-label="muted ? 'Nyalakan suara' : 'Matikan suara'">
+            <svg v-if="!muted" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg v-else viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+          </button>
+        </div>
+        <label class="card line tilt-card stagger-item" v-tilt v-for="(p, idx) in peta" :key="p[0]" :style="{'--stagger': idx}">
+          <div><b>{{p[0]}}</b><div>{{p[1]}}</div></div>
+          <input type="checkbox" v-model="data.check['peta-'+p[0]]" @change="onPetaCheck($event)">
+        </label>
         <h2>Cadangan data</h2>
-        <div class="card form"><button @click="backup">Unduh cadangan</button><label>Pulihkan cadangan <input type="file" accept=".json" @change="restore"></label></div>
+        <div class="card form tilt-card" v-tilt><button @click="backup">Unduh cadangan</button><label class="file-label">Pulihkan cadangan <input type="file" accept=".json" @change="restore"></label></div>
       </template>
 
       <template v-else>
         <div class="top"><button @click="shift(-7)" aria-label="Minggu lalu">‹</button><h1>{{monthName}}</h1><button @click="shift(7)" aria-label="Minggu depan">›</button></div>
-        <div class="week"><button v-for="d in weekDays" :key="d.key" :class="{dark:d.active}" @click="selected=d.date">{{d.name}}<br>{{d.number}}</button></div>
+        <div class="week"><button v-for="d in weekDays" :key="d.key" :class="{dark:d.active}" @click="selectDay(d.date)">{{d.name}}<br>{{d.number}}</button></div>
         <input id="search" type="search" placeholder="Cari materi minggu ini" v-model="query">
         <p v-if="query && !shown.length">Tidak ada yang cocok minggu ini.</p>
-        <div class="slot" v-for="t in shown" :key="t.id"><span>{{t.time=='Fleksibel'?'Bebas':t.time}}</span><task-card :task="t" :data="data" :notes="true"></task-card></div>
+        <div class="slot stagger-item" v-for="(t, idx) in shown" :key="t.id" :style="{'--stagger': idx}">
+          <span>{{t.time=='Fleksibel'?'Bebas':t.time}}</span>
+          <task-card :task="t" :data="data" :notes="true" :index="idx" @toggled="onTaskToggle"></task-card>
+        </div>
       </template>
     </section>
     </transition>
   </div>
-  <nav><button v-for="(label,key) in MENU" :key="key" :class="{dark:view==key}" @click="view=key">{{label}}</button></nav>
+  <nav><button v-for="(label,key) in MENU" :key="key" :class="{dark:view==key}" @click="switchView(key)">{{label}}</button></nav>
 </div>
 <script src="js/vue.global.prod.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 <script src="js/supabase.js"></script>

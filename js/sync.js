@@ -4,7 +4,6 @@
   let synced={},timer,chain=Promise.resolve();
   try{synced=JSON.parse(localStorage.getItem(BASE))||{}}catch(e){}
 
-  // data aplikasi -> daftar "kunci: nilai"
   function flat(d){const o={};
     for(const k in d.check)o['c:'+k]=d.check[k];
     for(const k in d.notes)o['n:'+k]=d.notes[k];
@@ -18,7 +17,6 @@
     ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,norm(v[k])])):v;
   const same=(a,b)=>JSON.stringify(norm(a))===JSON.stringify(norm(b));
   const keep=()=>{try{localStorage.setItem(BASE,JSON.stringify(synced))}catch(e){}};
-  // perubahan di perangkat ini yang belum terkirim (null = dihapus)
   function pending(){const now=flat(vm.data),out={};
     for(const k in now)if(!same(now[k],synced[k]))out[k]=now[k];
     for(const k in synced)if(!(k in now)&&synced[k]!==null)out[k]=null;

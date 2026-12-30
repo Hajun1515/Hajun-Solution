@@ -1,9 +1,11 @@
-# Jadwal belajar 2027
+# Jadwal belajar 2027 (Interactive Edition)
 Buka `index.html`, atau aktifkan GitHub Pages (branch main, folder root).
-- `index.html`: tampilan (template Vue)
-- `css/style.css`: gaya
+- `index.html`: tampilan (template Vue) + tombol Mute/Unmute & kanvas konfeti
+- `css/style.css`: gaya glassmorphism, efek tilt 3D, staggered animation, & timer UI
+- `js/sound.js`: mesin efek suara sintetis (Web Audio API) tanpa file eksternal
 - `js/data.js`: isi jadwal, level, motivasi
-- `js/app.js`: logika (Vue 3)
+- `js/app.js`: logika (Vue 3), Pomodoro timer, animasi counter, tilt 3D, & konfeti
+- `js/sync.js` & `js/config.js`: sinkronisasi cloud Supabase
 
 ## Sinkronisasi (Supabase)
 1. Buat proyek di supabase.com.
