@@ -41,13 +41,13 @@
         <h1>Skor tryout</h1>
         <div class="tabs"><button v-for="(v,k) in SUBS" :key="k" :class="{dark:kind==k}" @click="setKind(k)">{{k}}</button></div>
         <div class="card" v-if="latest && SUBS[kind].length>2"><b>Profil nilai: {{latest[1]}}</b><radar-chart :items="subtests"></radar-chart></div>
-        <div class="card"><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows"></trend-chart></div>
+        <div class="card"><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows" :paint="rowColor"></trend-chart></div>
         <div class="card" v-if="kind=='UTBK'"><label class="sub"><span>Target skor UTBK-mu</span><input type="number" :value="target" @change="setTarget($event.target.value)"></label><div class="mute">Hijau: capai target. Kuning: kurang maksimal 100. Merah: lebih jauh. Ini target pribadi, bukan passing grade resmi.</div></div>
         <div class="card mute" v-if="kind=='SKD'">Ambang batas sekdin 2026: TWK 65, TIU 80, TKP 156. Hijau lolos, merah belum.</div>
         <h2>Nilai per subtes</h2>
         <details class="card subrow" v-for="s in subtests" :key="s.name">
           <summary><span class="ico" :style="{background:s.color}">{{s.short}}</span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
-          <div class="inner"><trend-chart :rows="s.rows"></trend-chart></div>
+          <div class="inner"><trend-chart :rows="s.rows" :paint="r=>color(s.name,r[2])"></trend-chart></div>
         </details>
         <div class="card form">
           <b>Catat skor {{kind}}</b>

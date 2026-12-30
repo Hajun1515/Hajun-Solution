@@ -65,13 +65,14 @@ app.component('task-card',{props:['task','data','notes'],data:()=>({open:false})
   <template v-if="notes"><textarea v-if="open||data.notes[task.id]" v-model="data.notes[task.id]" placeholder="Catatan"></textarea><button v-else @click="open=true">Tambah catatan</button></template></div>
   <input type="checkbox" v-model="data.check[task.id]" :aria-label="'Selesai: '+task.title"></div>`});
 
-app.component('trend-chart',{props:['rows'],
-  computed:{points(){const list=this.rows.slice(-8),max=Math.max(...list.map(r=>+r[2]),1);return list.map((r,i)=>{const x=list.length<2?170:30+i*280/(list.length-1),y=145-r[2]/max*120;return{x,y,value:r[2],label:r[0].slice(5)}})},
+app.component('trend-chart',{props:['rows','paint'],
+  computed:{points(){const list=this.rows.slice(-8),max=Math.max(...list.map(r=>+r[2]),1);return list.map((r,i)=>{const x=list.length<2?170:30+i*280/(list.length-1),y=145-r[2]/max*120;const strong={'#bdeaa5':'#3fae3f','#ffe98a':'#d99a00','#ffb4ab':'#e8303f'};
+return{x,y,value:r[2],label:r[0].slice(5),color:strong[this.paint(r)]||'#999'}})},
     change(){const r=this.rows;if(r.length<2)return'';const d=fmt(r.at(-1)[2]-r.at(-2)[2]);return'Perubahan terakhir: '+(d>0?'+':'')+d}},
   template:`<p v-if="!rows.length">Belum ada nilai.</p><div v-else><svg viewBox="0 0 340 180">
   <rect v-for="p in points" :x="p.x-9" :y="p.y" width="18" :height="145-p.y" rx="4" style="fill:var(--line)"/>
-  <polyline pathLength="1" :points="points.map(p=>p.x+','+p.y).join(' ')" style="fill:none;stroke:var(--acc);stroke-width:2"/>
-  <g v-for="p in points"><circle :cx="p.x" :cy="p.y" r="4" style="fill:var(--acc)"/><text :x="p.x" :y="p.y-8" text-anchor="middle">{{p.value}}</text><text :x="p.x" y="162" text-anchor="middle">{{p.label}}</text></g>
+  <polyline pathLength="1" :points="points.map(p=>p.x+','+p.y).join(' ')" style="fill:none;stroke:var(--mute);stroke-width:2"/>
+  <g v-for="p in points"><circle :cx="p.x" :cy="p.y" r="5" :style="{fill:p.color}"/><text :x="p.x" :y="p.y-9" text-anchor="middle" :style="{fill:p.color,fontWeight:600}">{{p.value}}</text><text :x="p.x" y="162" text-anchor="middle">{{p.label}}</text></g>
   </svg><div>{{change}}</div></div>`});
 
 app.component('radar-chart',{props:['items'],
