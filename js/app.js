@@ -82,3 +82,7 @@ app.component('radar-chart',{props:['items'],
   <polygon :points="ring()" style="fill:#e8303f44;stroke:#e8303f;stroke-width:2"/></svg>`});
 
 const vm=app.mount('#app');
+const openedOn=iso(new Date());
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && iso(new Date())!==openedOn) location.reload();
+});

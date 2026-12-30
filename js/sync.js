@@ -14,7 +14,9 @@
     for(const key in o){const v=o[key],id=key.slice(2);if(v===null)continue;
       if(key[0]=='c')d.check[id]=v;else if(key[0]=='n')d.notes[id]=v;else d.scores.push(v)}
     return d}
-  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const norm=v=>Array.isArray(v)?v.map(norm):v&&typeof v=='object'
+    ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,norm(v[k])])):v;
+  const same=(a,b)=>JSON.stringify(norm(a))===JSON.stringify(norm(b));
   const keep=()=>{try{localStorage.setItem(BASE,JSON.stringify(synced))}catch(e){}};
   // perubahan di perangkat ini yang belum terkirim (null = dihapus)
   function pending(){const now=flat(vm.data),out={};
