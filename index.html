@@ -42,6 +42,8 @@
         <div class="tabs"><button v-for="(v,k) in SUBS" :key="k" :class="{dark:kind==k}" @click="setKind(k)">{{k}}</button></div>
         <div class="card" v-if="latest && SUBS[kind].length>2"><b>Profil nilai: {{latest[1]}}</b><radar-chart :items="subtests"></radar-chart></div>
         <div class="card"><b>{{kind=='SKD'?'Perkembangan total':'Perkembangan rata-rata'}}</b><trend-chart :rows="rows"></trend-chart></div>
+        <div class="card" v-if="kind=='UTBK'"><label class="sub"><span>Target skor UTBK-mu</span><input type="number" :value="target" @change="setTarget($event.target.value)"></label><div class="mute">Hijau: capai target. Kuning: kurang maksimal 100. Merah: lebih jauh. Ini target pribadi, bukan passing grade resmi.</div></div>
+        <div class="card mute" v-if="kind=='SKD'">Ambang batas sekdin 2026: TWK 65, TIU 80, TKP 156. Hijau lolos, merah belum.</div>
         <h2>Nilai per subtes</h2>
         <details class="card subrow" v-for="s in subtests" :key="s.name">
           <summary><span class="ico" :style="{background:s.color}">{{s.short}}</span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
@@ -56,8 +58,8 @@
           <button class="dark" @click="addScore">Simpan skor</button>
         </div>
         <div class="card" v-for="r in [...rows].reverse()" :key="data.scores.indexOf(r)">
-          <div class="line"><div><b>{{r[1]}}: {{r[2]}}</b><div class="mute">{{r[0]}}</div></div><button @click="removeScore(r)">Hapus</button></div>
-          <details v-if="r[4]"><summary>Lihat nilai subtes</summary><div v-for="(v,k) in r[4]" :key="k">{{k}}: {{v}}</div></details>
+          <div class="line"><div><b>{{r[1]}}</b> <span class="pill score" :style="{background:rowColor(r)}">{{r[2]}}</span><div class="mute">{{r[0]}}</div></div><button @click="removeScore(r)">Hapus</button></div>
+          <details v-if="r[4]"><summary>Lihat nilai subtes</summary><div class="line val" v-for="n in SUBS[kind].filter(n=>n in r[4])" :key="n"><span>{{n}}</span><span class="pill" :style="{background:color(n,r[4][n])}">{{r[4][n]}}</span></div></details>
         </div>
       </template>
 

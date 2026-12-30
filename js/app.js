@@ -4,6 +4,7 @@ const monday=d=>add(d,-(d.getDay()+6)%7), dow=d=>(d.getDay()+6)%7, fmt=n=>+n.toF
 const SUBS={UTBK:['Penalaran Umum','Pengetahuan & Pemahaman Umum','Bacaan & Menulis','Pengetahuan Kuantitatif','Literasi Bahasa Inggris','Literasi Ilmu Pengetahuan','Penalaran Matematika'],SKD:['TWK','TIU','TKP'],STIS:['Matematika']};
 const SHORT={UTBK:['PU','PPU','PBM','PK','LBING','LIP','PM'],SKD:['TWK','TIU','TKP'],STIS:['MTK']};
 const COLORS=['#bcd6ff','#ffd9a8','#cfc5ff','#a8ecff','#ffc2cf','#c9efc0','#ffe68a'];
+const PASS={TWK:65,TIU:80,TKP:156};
 const MENU={home:'Beranda',jadwal:'Jadwal',skor:'Skor',peta:'Peta',akun:'Akun'};
 const kindOf=s=>s[3]||(/skd/i.test(s[1])?'SKD':/stis|mtk/i.test(s[1])?'STIS':'UTBK');
 function tasksFor(d){const p=d>new Date(2027,3,30)?'sekdin':'utbk';
@@ -16,6 +17,7 @@ const app=Vue.createApp({
   data:()=>({SUBS,MENU,peta,view:'home',kind:'UTBK',query:'',selected:new Date(),data:load(),form:emptyForm(),message:'',user:null,email:'',password:'',syncStatus:'Belum masuk'}),
   watch:{data:{deep:true,handler(v){try{localStorage.setItem(KEY,JSON.stringify(v));this.say('Tersimpan');window.Sync&&Sync.changed()}catch(e){this.say('Tidak bisa menyimpan di browser ini')}}}},
   computed:{
+    target(){return +this.data.notes.targetUTBK||600},
     countdown(){const n=Math.ceil((new Date(2027,3,20)-new Date())/864e5);return n>0?n+' hari menuju UTBK':'Fokus tes kedinasan'},
     levelName(){return LEVEL[levelOf(new Date())]},
     quote(){const n=new Date();return QUOTES[Math.floor((n-n.getTimezoneOffset()*6e4)/864e5)%QUOTES.length]},
@@ -30,13 +32,19 @@ const app=Vue.createApp({
     latest(){return this.rows.filter(r=>r[4]).at(-1)},
     subtests(){return SUBS[this.kind].map((name,i)=>{const rows=this.rows.filter(r=>r[4]&&r[4][name]!=null).map(r=>[r[0],r[1],r[4][name]]);
       const value=this.latest?this.latest[4][name]:null,max=this.kind=='SKD'?[150,175,225][i]:Math.max(1000,value),ratio=value==null?0:Math.min(1,value/max);
-      return{name,rows,value,ratio,short:SHORT[this.kind][i],color:COLORS[i],pill:value==null?'#ddd':ratio<.4?'#ffcdb8':ratio<.6?'#fff0a8':'#cdeeb0'}})},
+      return{name,rows,value,ratio,short:SHORT[this.kind][i],color:COLORS[i],pill:this.color(name,value)}})},
     result(){const v=SUBS[this.kind].map(n=>this.form.values[n]);if(v.some(x=>x===undefined||x===''))return null;const sum=v.reduce((a,b)=>a+ +b,0);return{sum,avg:sum/v.length}},
     summary(){const r=this.result;return r?(this.kind=='SKD'?'Total '+fmt(r.sum)+', ':'')+'Rata-rata '+fmt(r.avg):'Isi semua subtes'}
   },
   methods:{
     login(){window.Sync&&Sync.login(this.email,this.password);this.password=''},
     logout(){Sync.logout()},
+    color(name,v){if(v==null||v==='')return'#ddd';const green='#bdeaa5',yellow='#ffe98a',red='#ffb4ab';
+      if(this.kind=='SKD')return +v>=PASS[name]?green:red;
+      if(this.kind=='UTBK')return +v>=this.target?green:+v>=this.target-100?yellow:red;
+      return'#ddd'},
+    rowColor(r){if(this.kind=='SKD'){if(!r[4])return'#ddd';return Object.keys(PASS).every(n=>+r[4][n]>=PASS[n])?'#bdeaa5':'#ffb4ab'}return this.color('',r[2])},
+    setTarget(v){if(+v>0)this.data.notes.targetUTBK=+v},
     say(t){this.message=t;clearTimeout(this.timer);this.timer=setTimeout(()=>this.message='',1500)},
     openSchedule(){this.selected=new Date();this.view='jadwal'},
     shift(n){this.selected=add(this.selected,n)},

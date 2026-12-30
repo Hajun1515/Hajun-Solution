@@ -120,3 +120,5 @@ section>.top:first-child,section>h1:first-child{background:#e8303f;color:#fff;ma
 #toast{z-index:30}
 nav{z-index:20}
 @media(min-width:840px){section{max-width:560px}}
+
+.pill.score{display:inline-block}.val{margin-top:6px}
