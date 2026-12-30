@@ -11,23 +11,21 @@
 <div id="app" v-cloak>
   <div id="toast" role="status" :class="{show:message}">{{message}}</div>
   <div id="wrap" class="anim">
-    <section id="home" v-if="view=='home'">
+    <transition name="fade" mode="out-in">
+    <section id="home" key="home" v-if="view=='home'">
       <div class="top"><h1>Halo, semangat belajar</h1><button @click="openSchedule">Jadwal</button></div>
-      <div class="mute">{{countdown}}</div>
-      <div class="card"><b>{{levelName}}</b><div>{{quote}}</div></div>
-      <input id="search" type="search" placeholder="Cari materi minggu ini" v-model="query">
-      <div class="card line">
-        <div><b>Aktivitasmu</b><br><button class="dark" @click="view='skor'">Lihat skor</button></div>
-        <div class="heat"><i v-for="h in heat" :key="h.date" :title="h.date" :style="h.style"></i></div>
-      </div>
-      <h2>Progres</h2>
-      <div class="scroll"><div class="card" v-for="p in progress" :key="p.name"><b>{{p.name}}</b><div class="mute">{{p.done}} dari {{p.all}} sesi minggu ini</div><div class="bar"><i :style="{width:p.pct+'%'}"></i></div></div></div>
+      <div class="count">{{countdown}}</div>
+      <div class="mute">{{levelName}}</div>
       <h2>Tugas hari ini</h2>
-      <task-card v-for="t in found" :key="t.id" :task="t" :data="data"></task-card>
-      <p v-if="!found.length">Tidak ada yang cocok minggu ini.</p>
+      <task-card v-for="t in todayTasks" :key="t.id" :task="t" :data="data"></task-card>
+      <h2>Minggu ini</h2>
+      <div class="dots"><div v-for="d in dots" :key="d.name"><i :class="{on:d.on,now:d.now}" :title="d.title"></i><span>{{d.name}}</span></div></div>
+      <div class="meter" v-for="p in progress" :key="p.name"><span>{{p.name}}</span><div class="bar"><i :style="{width:p.pct+'%'}"></i></div><span>{{p.done}}/{{p.all}}</span></div>
+      <button class="dark wide" @click="view='skor'">Lihat skor</button>
+      <p class="mute">{{quote}}</p>
     </section>
 
-    <section id="akun" v-else-if="view=='akun'">
+    <section id="akun" key="akun" v-else-if="view=='akun'">
       <h1>{{user?'Akun':'Masuk'}}</h1>
       <div class="card form">
         <template v-if="user"><div>Masuk sebagai {{user.email}}</div><button @click="logout">Keluar</button></template>
@@ -46,7 +44,7 @@
         <div class="card mute" v-if="kind=='SKD'">Ambang batas sekdin 2026: TWK 65, TIU 80, TKP 156. Hijau lolos, merah belum.</div>
         <h2>Nilai per subtes</h2>
         <details class="card subrow" v-for="s in subtests" :key="s.name">
-          <summary><span class="ico" :style="{background:s.color}">{{s.short}}</span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
+          <summary><span class="ico" :style="{background:s.color}" role="img" :aria-label="s.short"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[s.short]"></path></svg></span><span class="name">{{s.name}}</span><span class="pill" :style="{background:s.pill}">{{s.value ?? '–'}}</span></summary>
           <div class="inner"><trend-chart :rows="s.rows" :paint="r=>color(s.name,r[2])"></trend-chart></div>
         </details>
         <div class="card form">
@@ -73,9 +71,12 @@
       <template v-else>
         <div class="top"><button @click="shift(-7)" aria-label="Minggu lalu">‹</button><h1>{{monthName}}</h1><button @click="shift(7)" aria-label="Minggu depan">›</button></div>
         <div class="week"><button v-for="d in weekDays" :key="d.key" :class="{dark:d.active}" @click="selected=d.date">{{d.name}}<br>{{d.number}}</button></div>
-        <div class="slot" v-for="t in scheduled" :key="t.id"><span>{{t.time=='Fleksibel'?'Bebas':t.time}}</span><task-card :task="t" :data="data" :notes="true"></task-card></div>
+        <input id="search" type="search" placeholder="Cari materi minggu ini" v-model="query">
+        <p v-if="query && !shown.length">Tidak ada yang cocok minggu ini.</p>
+        <div class="slot" v-for="t in shown" :key="t.id"><span>{{t.time=='Fleksibel'?'Bebas':t.time}}</span><task-card :task="t" :data="data" :notes="true"></task-card></div>
       </template>
     </section>
+    </transition>
   </div>
   <nav><button v-for="(label,key) in MENU" :key="key" :class="{dark:view==key}" @click="view=key">{{label}}</button></nav>
 </div>

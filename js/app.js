@@ -4,6 +4,20 @@ const monday=d=>add(d,-(d.getDay()+6)%7), dow=d=>(d.getDay()+6)%7, fmt=n=>+n.toF
 const SUBS={UTBK:['Penalaran Umum','Pengetahuan & Pemahaman Umum','Bacaan & Menulis','Pengetahuan Kuantitatif','Literasi Bahasa Inggris','Literasi Ilmu Pengetahuan','Penalaran Matematika'],SKD:['TWK','TIU','TKP'],STIS:['Matematika']};
 const SHORT={UTBK:['PU','PPU','PBM','PK','LBING','LIP','PM'],SKD:['TWK','TIU','TKP'],STIS:['MTK']};
 const COLORS=['#bcd6ff','#ffd9a8','#cfc5ff','#a8ecff','#ffc2cf','#c9efc0','#ffe68a'];
+// ikon garis 24x24, satu gaya
+const ICONS={
+  PU:'M6 4v10a4 4 0 0 0 4 4h5M6 10h9M15 7.5h5v5h-5zM15 15.5h5v5h-5z',
+  PPU:'M12 6.5C10 5 7 4.5 3.5 5v13c3.500-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500zM12 6.500v13',
+  PBM:'M4 6h11M4 11h6M4 16h4M12 19l1-4 6.500-6.500 3 3L16 18z',
+  PK:'M4 7h6M7 4v6M14 7h6M4.5 14.5l5 5M9.500 14.500l-5 5M14 15h6M14 19h6',
+  LBING:'M4 5h16v11H11l-5 4v-4H4zM9 13.500l3-6 3 6M10 11.500h4',
+  LIP:'M9 3.500h6M10 3.500V9l-5.500 9.500a1.300 1.300 0 0 0 1.100 2h12.800a1.300 1.300 0 0 0 1.100-2L14 9V3.500M7.500 15h9',
+  PM:'M4 3.500V20h16.500M7 16c3 0 3.500-9 6.500-9s3 6 6 6',
+  TWK:'M5 21V4M5 5c5-2.500 8 2.500 14 0v9c-6 2.500-9-2.500-14 0',
+  TIU:'M9 17c0-2.500-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5-3 7.500zM9.500 20.500h5',
+  TKP:'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-8 12-8 12 0M16 5a3 3 0 0 1 0 6M17.500 14.500c2.500.5 3.500 2.500 3.500 5.500',
+  MTK:'M4 20V4l16 16zM8 16v-3l3 3zM4 8h2M4 12h2'
+};
 const PASS={TWK:65,TIU:80,TKP:156};
 const MENU={home:'Beranda',jadwal:'Jadwal',skor:'Skor',peta:'Peta',akun:'Akun'};
 const kindOf=s=>s[3]||(/skd/i.test(s[1])?'SKD':/stis|mtk/i.test(s[1])?'STIS':'UTBK');
@@ -14,13 +28,17 @@ function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.check&
 const emptyForm=()=>({date:iso(new Date()),name:'',values:{}});
 
 const app=Vue.createApp({
-  data:()=>({SUBS,MENU,peta,view:'home',kind:'UTBK',query:'',selected:new Date(),data:load(),form:emptyForm(),message:'',user:null,email:'',password:'',syncStatus:'Belum masuk'}),
+  data:()=>({ICONS,SUBS,MENU,peta,view:'home',kind:'UTBK',query:'',selected:new Date(),data:load(),form:emptyForm(),message:'',user:null,email:'',password:'',syncStatus:'Belum masuk'}),
   watch:{data:{deep:true,handler(v){try{localStorage.setItem(KEY,JSON.stringify(v));this.say('Tersimpan');window.Sync&&Sync.changed()}catch(e){this.say('Tidak bisa menyimpan di browser ini')}}}},
   computed:{
     target(){return +this.data.notes.targetUTBK||600},
     countdown(){const n=Math.ceil((new Date(2027,3,20)-new Date())/864e5);return n>0?n+' hari menuju UTBK':'Fokus tes kedinasan'},
     levelName(){return LEVEL[levelOf(new Date())]},
     quote(){const n=new Date();return QUOTES[Math.floor((n-n.getTimezoneOffset()*6e4)/864e5)%QUOTES.length]},
+    todayTasks(){return tasksFor(new Date())},
+    shown(){return this.query?this.found:this.scheduled},
+    dots(){const start=monday(new Date());return days.map((n,i)=>{const d=add(start,i),done=tasksFor(d).filter(t=>this.data.check[t.id]).length;
+      return{name:n.slice(0,3),on:done>0,now:iso(d)==iso(new Date()),title:done+' tugas selesai'}})},
     weekTasks(){return Array.from({length:7},(_,i)=>tasksFor(add(monday(new Date()),i))).flat()},
     found(){const q=this.query.toLowerCase();return q?this.weekTasks.filter(t=>(t.title+' '+t.sub).toLowerCase().includes(q)):tasksFor(new Date())},
     heat(){const start=add(monday(new Date()),-91);return Array.from({length:98},(_,i)=>{const d=add(start,i),n=tasksFor(d).filter(t=>this.data.check[t.id]).length;return{date:iso(d),style:n?{background:'var(--dark)',opacity:.35+n*.22}:{}}})},
