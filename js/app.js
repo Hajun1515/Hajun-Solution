@@ -26,7 +26,6 @@ function tasksFor(d){const p=d>new Date(2027,3,30)?'sekdin':'utbk';
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.check&&Array.isArray(d.scores))return{notes:{},...d}}catch(e){}return{check:{},notes:{},scores:[]}}
 const emptyForm=()=>({date:iso(new Date()),name:'',values:{}});
 
-// Efek Konfeti Canvas Ringan
 function launchConfetti() {
   const canvas = document.getElementById('confetti-canvas');
   if (!canvas) return;
@@ -52,7 +51,7 @@ function launchConfetti() {
     pieces.forEach(p => {
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.35; // gravitasi
+      p.vy += 0.35;
       p.vx *= 0.98;
       p.rot += p.vRot;
       if (p.y < canvas.height + 20) alive = true;
@@ -78,10 +77,15 @@ const app=Vue.createApp({
     muted: window.SFX ? SFX.isMuted() : false,
     animDays: 0,
     animBars: [0, 0, 0],
-    animDoneCounts: [0, 0, 0]
+    animDoneCounts: [0, 0, 0],
+    hoveredCell: '',
+    deleteTarget: null,
+    isTypingSearch: false,
+    searchTypeTimer: null
   }),
   mounted() {
     this.animateCounters();
+    this.scrollHeatRight();
   },
   watch:{
     data:{
@@ -101,7 +105,10 @@ const app=Vue.createApp({
       if (v === 'home') {
         this.animDays = 0;
         this.animBars = [0, 0, 0];
-        this.$nextTick(() => this.animateCounters());
+        this.$nextTick(() => {
+          this.animateCounters();
+          this.scrollHeatRight();
+        });
       }
     }
   },
@@ -121,6 +128,62 @@ const app=Vue.createApp({
       return{name:n.slice(0,3),on:done>0,now:iso(d)==iso(new Date()),title:done+' tugas selesai'}})},
     weekTasks(){return Array.from({length:7},(_,i)=>tasksFor(add(monday(new Date()),i))).flat()},
     found(){const q=this.query.toLowerCase();return q?this.weekTasks.filter(t=>(t.title+' '+t.sub).toLowerCase().includes(q)):tasksFor(new Date())},
+    // Perhitungan Streak Api Beruntun
+    streakCount(){
+      let count = 0;
+      const today = new Date();
+      const todayDone = tasksFor(today).some(t => this.data.check[t.id]);
+      let d = todayDone ? today : add(today, -1);
+      while (count < 365) {
+        const list = tasksFor(d);
+        if (list.some(t => this.data.check[t.id])) {
+          count++;
+          d = add(d, -1);
+        } else {
+          break;
+        }
+      }
+      return count;
+    },
+    // Data Heatmap 24 Minggu (168 Hari) ala GitHub
+    heatCells(){
+      const weeks = 24;
+      const start = add(monday(new Date()), -(weeks - 1) * 7);
+      const totalDays = weeks * 7;
+      return Array.from({ length: totalDays }, (_, i) => {
+        const d = add(start, i);
+        const list = tasksFor(d);
+        const done = list.filter(t => this.data.check[t.id]).length;
+        const level = done === 0 ? 0 : done === 1 ? 1 : done === 2 ? 2 : 3;
+        const dateLabel = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+        return {
+          date: iso(d),
+          done,
+          level,
+          month: d.toLocaleDateString('en-US', { month: 'short' }),
+          dayOfMonth: d.getDate(),
+          col: Math.floor(i / 7) + 1,
+          title: `${dateLabel}: ${done} tugas selesai`
+        };
+      });
+    },
+    heatMonths(){
+      const seen = new Set();
+      const list = [];
+      this.heatCells.forEach(c => {
+        if (c.dayOfMonth <= 7 && !seen.has(c.month + '-' + Math.floor(c.col / 3))) {
+          const key = c.month;
+          if (!list.length || list[list.length - 1].label !== key) {
+            list.push({ col: c.col, label: key });
+          }
+          seen.add(c.month + '-' + Math.floor(c.col / 3));
+        }
+      });
+      return list;
+    },
+    totalDoneHeat(){
+      return this.heatCells.reduce((acc, c) => acc + c.done, 0);
+    },
     rawProgress(){
       return [['UTBK','PK|PM|PU|PPU|Literasi'],['Matematika STIS','Matematika|MTL|Geometri|Bangun'],['SKD','SKD']].map(([name,keys])=>{
         const list=this.weekTasks.filter(t=>new RegExp(keys).test(t.title)),done=list.filter(t=>this.data.check[t.id]).length;
@@ -146,6 +209,25 @@ const app=Vue.createApp({
     summary(){const r=this.result;return r?(this.kind=='SKD'?'Total '+fmt(r.sum)+', ':'')+'Rata-rata '+fmt(r.avg):'Isi semua subtes'}
   },
   methods:{
+    scrollHeatRight(){
+      this.$nextTick(() => {
+        const el = this.$refs.heatScroll;
+        if (el) el.scrollLeft = el.scrollWidth;
+      });
+    },
+    onHeatHover(cell){
+      this.hoveredCell = cell.title;
+      window.SFX && SFX.hover();
+    },
+    onTypeInput(){
+      window.SFX && SFX.type();
+    },
+    onSearchType(){
+      window.SFX && SFX.type();
+      this.isTypingSearch = true;
+      clearTimeout(this.searchTypeTimer);
+      this.searchTypeTimer = setTimeout(() => { this.isTypingSearch = false; }, 650);
+    },
     animateCounters() {
       const targetD = Math.max(0, this.targetDays);
       const startD = this.animDays;
@@ -216,13 +298,29 @@ const app=Vue.createApp({
       this.data.scores.push([this.form.date,this.form.name||'Tryout',fmt(this.kind=='SKD'?r.sum:r.avg),this.kind,detail]);
       window.SFX && SFX.save();
       this.form=emptyForm()},
-    removeScore(r){if(confirm('Hapus skor ini?')){window.SFX && SFX.uncheck();this.data.scores.splice(this.data.scores.indexOf(r),1)}},
+    askRemoveScore(r){
+      window.SFX && SFX.warn();
+      this.deleteTarget = r;
+    },
+    cancelDelete(){
+      window.SFX && SFX.click();
+      this.deleteTarget = null;
+    },
+    confirmDelete(){
+      if (!this.deleteTarget) return;
+      const idx = this.data.scores.indexOf(this.deleteTarget);
+      if (idx > -1) {
+        this.data.scores.splice(idx, 1);
+        window.SFX && SFX.uncheck();
+        this.say('Skor tryout dihapus');
+      }
+      this.deleteTarget = null;
+    },
     backup(){window.SFX && SFX.click();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(this.data)],{type:'application/json'}));a.download='cadangan-jadwal.json';a.click()},
     async restore(e){try{const d=JSON.parse(await e.target.files[0].text());if(!d.check||!Array.isArray(d.scores))throw 0;this.data={notes:{},...d};window.SFX && SFX.save()}catch(err){alert('File ini bukan cadangan jadwal.')}}
   }
 });
 
-// Direktif Tilt 3D Interaktif untuk Kartu Glassmorphism
 app.directive('tilt', {
   mounted(el) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -245,7 +343,6 @@ app.directive('tilt', {
   }
 });
 
-// Komponen Task Card dengan Pomodoro Timer & Stagger Animation
 app.component('task-card',{
   props:['task','data','notes','index'],
   emits:['toggled'],
@@ -253,7 +350,7 @@ app.component('task-card',{
     open:false,
     pomoSeconds: 25 * 60,
     pomoRunning: false,
-    pomoMode: 'fokus', // 'fokus' | 'istirahat'
+    pomoMode: 'fokus',
     pomoInterval: null
   }),
   beforeUnmount(){
@@ -282,6 +379,9 @@ app.component('task-card',{
   methods:{
     onCheck(e){
       this.$emit('toggled', e.target.checked);
+    },
+    onNoteType(){
+      window.SFX && SFX.type();
     },
     togglePomo(){
       if(this.pomoRunning){
@@ -325,7 +425,6 @@ app.component('task-card',{
       <div class="mute"><span v-if="isActiveNow" class="status-dot"></span>{{status}} · {{task.time}}</div>
       <div>{{task.sub}}</div>
 
-      <!-- Timer Fokus Pomodoro untuk tugas yang sedang berjalan -->
       <div class="pomo-box" v-if="isActiveNow || pomoRunning || pomoSeconds !== 1500">
         <div>
           <span class="pomo-tag">{{pomoMode === 'fokus' ? 'Timer Fokus (25m)' : 'Istirahat (5m)'}}</span>
@@ -338,7 +437,7 @@ app.component('task-card',{
       </div>
 
       <template v-if="notes">
-        <textarea v-if="open||data.notes[task.id]" v-model="data.notes[task.id]" placeholder="Catatan"></textarea>
+        <textarea v-if="open||data.notes[task.id]" v-model="data.notes[task.id]" @input="onNoteType" placeholder="Catatan belajar..."></textarea>
         <button v-else style="margin-top:8px" @click="open=true">Tambah catatan</button>
       </template>
     </div>
@@ -346,15 +445,133 @@ app.component('task-card',{
   </div>`
 });
 
-app.component('trend-chart',{props:['rows','paint'],
-  computed:{points(){const list=this.rows.slice(-8),max=Math.max(...list.map(r=>+r[2]),1);return list.map((r,i)=>{const x=list.length<2?170:30+i*280/(list.length-1),y=145-r[2]/max*120;const strong={'#bdeaa5':'#3fae3f','#ffe98a':'#d99a00','#ffb4ab':'#e8303f'};
-return{x,y,value:r[2],label:r[0].slice(5),color:strong[this.paint(r)]||'#999'}})},
-    change(){const r=this.rows;if(r.length<2)return'';const d=fmt(r.at(-1)[2]-r.at(-2)[2]);return'Perubahan terakhir: '+(d>0?'+':'')+d}},
-  template:`<p v-if="!rows.length">Belum ada nilai.</p><div v-else><svg viewBox="0 0 340 180">
-  <rect v-for="p in points" :x="p.x-9" :y="p.y" width="18" :height="145-p.y" rx="4" style="fill:var(--line)"/>
-  <polyline pathLength="1" :points="points.map(p=>p.x+','+p.y).join(' ')" style="fill:none;stroke:var(--mute);stroke-width:2"/>
-  <g v-for="p in points"><circle :cx="p.x" :cy="p.y" r="5" :style="{fill:p.color}"/><text :x="p.x" :y="p.y-9" text-anchor="middle" :style="{fill:p.color,fontWeight:600}">{{p.value}}</text><text :x="p.x" y="162" text-anchor="middle">{{p.label}}</text></g>
-  </svg><div>{{change}}</div></div>`});
+// Grafik Skor Interaktif Modern ala Video_1.mp4 (Rounded Column Bars + Floating Pill + Hover Highlight)
+app.component('trend-chart',{
+  props:['rows','paint'],
+  data(){
+    return {
+      activeIdx: null,
+      uid: 'vc-' + Math.random().toString(36).slice(2, 8)
+    };
+  },
+  computed:{
+    bars(){
+      const list = this.rows.slice(-7);
+      if (!list.length) return [];
+      const maxVal = Math.max(...list.map(r => +r[2]), 1);
+      const topPad = 36;
+      const baseH = 112;
+      const bottomY = topPad + baseH;
+      const count = list.length;
+      const slotW = 300 / Math.max(count, 5);
+      const barW = Math.min(28, Math.max(18, slotW * 0.56));
+      const totalUsed = count * slotW;
+      const startX = 20 + (300 - totalUsed) / 2;
+
+      return list.map((r, i) => {
+        const val = +r[2];
+        const ratio = Math.max(0.08, val / maxVal);
+        const h = ratio * baseH;
+        const x = startX + i * slotW + (slotW - barW) / 2;
+        const y = bottomY - h;
+        const cx = x + barW / 2;
+        const tone = this.paint(r);
+        const statusType = tone === '#bdeaa5' ? 'good' : tone === '#ffe98a' ? 'mid' : tone === '#ffb4ab' ? 'low' : 'neutral';
+        return {
+          x, y, w: barW, h, cx, bottomY, topPad, baseH,
+          value: r[2],
+          name: r[1],
+          label: r[0].slice(5),
+          statusType,
+          isLatest: i === count - 1
+        };
+      });
+    },
+    selectedIndex(){
+      if (this.activeIdx !== null && this.bars[this.activeIdx]) return this.activeIdx;
+      return this.bars.length ? this.bars.length - 1 : -1;
+    },
+    change(){
+      const r = this.rows;
+      if (r.length < 2) return '';
+      const d = fmt(r.at(-1)[2] - r.at(-2)[2]);
+      return 'Perubahan terakhir: ' + (d > 0 ? '+' : '') + d;
+    }
+  },
+  methods:{
+    selectBar(i){
+      if (this.activeIdx !== i) {
+        this.activeIdx = i;
+        window.SFX && SFX.hover();
+      }
+    }
+  },
+  template:`<p v-if="!rows.length">Belum ada nilai.</p>
+  <div v-else class="vchart-wrap">
+    <svg class="vchart-svg" viewBox="0 0 340 176">
+      <defs>
+        <linearGradient :id="uid+'-good'" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6ee787"/>
+          <stop offset="100%" stop-color="#22863a" stop-opacity="0.25"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-mid'" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffd65a"/>
+          <stop offset="100%" stop-color="#b57c00" stop-opacity="0.25"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-low'" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fe2e4b"/>
+          <stop offset="100%" stop-color="#8f0d20" stop-opacity="0.25"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-neutral'" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.18"/>
+        </linearGradient>
+        <linearGradient :id="uid+'-muted'" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0.06)"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Garis grid horizontal halus -->
+      <line v-for="g in [36, 73, 110, 148]" :key="g" x1="16" :y1="g" x2="324" :y2="g" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+
+      <g v-for="(b, i) in bars" :key="i"
+         class="vbar-group"
+         :class="{'is-active': selectedIndex === i}"
+         @mouseenter="selectBar(i)"
+         @click="selectBar(i)">
+        <!-- Track latar kolom penuh -->
+        <rect class="vbar-bg" :x="b.x" :y="b.topPad" :width="b.w" :height="b.baseH" rx="8"/>
+
+        <!-- Batang nilai dengan gradasi vertikal -->
+        <rect class="vbar-fill"
+              :x="b.x" :y="b.y" :width="b.w" :height="b.h" rx="8"
+              :fill="selectedIndex === i ? 'url(#'+uid+'-'+b.statusType+')' : 'url(#'+uid+'-muted)'"/>
+
+        <!-- Label tanggal bawah -->
+        <text :x="b.cx" y="166" text-anchor="middle"
+              :style="{fill: selectedIndex === i ? '#fff' : 'var(--mute)', fontWeight: selectedIndex === i ? 600 : 400}">
+          {{b.label}}
+        </text>
+
+        <!-- Floating Pill & Titik Indikator untuk bar yang aktif/disorot -->
+        <g v-if="selectedIndex === i" class="vbar-pill">
+          <rect :x="b.cx - 23" :y="b.y - 28" width="46" height="20" rx="10"
+                :fill="b.statusType === 'good' ? '#4cd964' : b.statusType === 'mid' ? '#ffcc00' : '#fe2e4b'"/>
+          <text :x="b.cx" :y="b.y - 14.5" text-anchor="middle"
+                :style="{fill: b.statusType === 'low' ? '#fff' : '#121012', fontWeight: 600, fontSize: '10.5px'}">
+            {{b.value}}
+          </text>
+          <circle class="vbar-dot" :cx="b.cx" :cy="b.y" r="4" fill="#fff" stroke="#161316" stroke-width="1.5"/>
+        </g>
+      </g>
+    </svg>
+    <div class="line" style="margin-top:4px;font-size:12px">
+      <span class="mute">{{change}}</span>
+      <span v-if="bars[selectedIndex]" style="color:#fff;font-weight:600">{{bars[selectedIndex].name}}</span>
+    </div>
+  </div>`
+});
 
 app.component('radar-chart',{props:['items'],
   methods:{point(i,r){const a=i/this.items.length*2*Math.PI-Math.PI/2;return[150+Math.cos(a)*r,138+Math.sin(a)*r]},

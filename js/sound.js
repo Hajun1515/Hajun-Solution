@@ -26,7 +26,7 @@ window.SFX = (function() {
       osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
     }
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(c.destination);
@@ -45,6 +45,14 @@ window.SFX = (function() {
     click() {
       playTone(620, 'sine', 0.06, 0.08, 0, 420);
     },
+    hover() {
+      playTone(760, 'sine', 0.035, 0.035, 0, 880);
+    },
+    type() {
+      // Suara ketikan mekanis lembut dengan sedikit variasi pitch
+      const jitter = (Math.random() - 0.5) * 90;
+      playTone(540 + jitter, 'sine', 0.028, 0.03, 0, 320);
+    },
     tab() {
       playTone(260, 'triangle', 0.12, 0.07, 0, 480);
     },
@@ -55,8 +63,10 @@ window.SFX = (function() {
     uncheck() {
       playTone(440, 'sine', 0.12, 0.08, 0, 293.66);
     },
+    warn() {
+      playTone(320, 'triangle', 0.14, 0.11, 0, 240);
+    },
     completeAll() {
-      // Fanfare arpeggio C5 - E5 - G5 - C6
       const notes = [523.25, 659.25, 783.99, 1046.50];
       notes.forEach((n, i) => playTone(n, 'triangle', 0.35, 0.14, i * 0.08));
     },
@@ -69,7 +79,6 @@ window.SFX = (function() {
       playTone(554.37, 'sine', 0.16, 0.1, 0.08);
     },
     pomodoroDone() {
-      // Bel lembut 3 ketukan
       [880, 1108.73, 1318.51].forEach((f, i) => {
         playTone(f, 'sine', 0.5, 0.15, i * 0.18);
       });
