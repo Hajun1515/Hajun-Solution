@@ -4,7 +4,7 @@ const monday=d=>add(d,-(d.getDay()+6)%7), dow=d=>(d.getDay()+6)%7, fmt=n=>+n.toF
 const SUBS={UTBK:['Penalaran Umum','Pengetahuan & Pemahaman Umum','Bacaan & Menulis','Pengetahuan Kuantitatif','Literasi Bahasa Inggris','Literasi Ilmu Pengetahuan','Penalaran Matematika'],SKD:['TWK','TIU','TKP'],STIS:['Matematika']};
 const SHORT={UTBK:['PU','PPU','PBM','PK','LBING','LIP','PM'],SKD:['TWK','TIU','TKP'],STIS:['MTK']};
 const COLORS=['#bcd6ff','#ffd9a8','#cfc5ff','#a8ecff','#ffc2cf','#c9efc0','#ffe68a'];
-const MENU={home:'Beranda',jadwal:'Jadwal',skor:'Skor',peta:'Peta'};
+const MENU={home:'Beranda',jadwal:'Jadwal',skor:'Skor',peta:'Peta',akun:'Akun'};
 const kindOf=s=>s[3]||(/skd/i.test(s[1])?'SKD':/stis|mtk/i.test(s[1])?'STIS':'UTBK');
 function tasksFor(d){const p=d>new Date(2027,3,30)?'sekdin':'utbk';
   return (p=='utbk'?utbk:sekdin)[dow(d)].map((x,n)=>{const m=x[0].match(/^(\d\d\.\d\d) (.*)/),title=m?m[2]:x[0];

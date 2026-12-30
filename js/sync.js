@@ -48,7 +48,8 @@
     async login(email,password){const {error}=await db.auth.signInWithPassword({email,password});if(error)vm.syncStatus='Gagal masuk: '+error.message},
     async logout(){await db.auth.signOut();vm.syncStatus='Sudah keluar. Data tetap ada di perangkat ini.'}
   };
-  db.auth.onAuthStateChange((event,session)=>{vm.user=session?session.user:null;if(vm.user)setTimeout(queue,0)});
+  db.auth.onAuthStateChange((event,session)=>{vm.user=session?session.user:null;if(vm.user){setTimeout(queue,0);if(event=='SIGNED_IN'&&vm.view=='akun')vm.view='home'}
+    else if(event=='INITIAL_SESSION'||event=='SIGNED_OUT')vm.view='akun'});
   addEventListener('online',queue);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue()});
   setInterval(()=>{if(!document.hidden)queue()},60000);

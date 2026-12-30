@@ -8,10 +8,10 @@
     <link rel="icon" type="image/jpeg" href="image/hajun.jpeg">
 </head>
 <body>
-<div id="app" v-cloak :class="{home:view=='home'}">
+<div id="app" v-cloak>
   <div id="toast" role="status" :class="{show:message}">{{message}}</div>
   <div id="wrap" class="anim">
-    <section id="home">
+    <section id="home" v-if="view=='home'">
       <div class="top"><h1>Halo, semangat belajar</h1><button @click="openSchedule">Jadwal</button></div>
       <div class="mute">{{countdown}}</div>
       <div class="card"><b>{{levelName}}</b><div>{{quote}}</div></div>
@@ -27,7 +27,16 @@
       <p v-if="!found.length">Tidak ada yang cocok minggu ini.</p>
     </section>
 
-    <section id="side" :key="view">
+    <section id="akun" v-else-if="view=='akun'">
+      <h1>{{user?'Akun':'Masuk'}}</h1>
+      <div class="card form">
+        <template v-if="user"><div>Masuk sebagai {{user.email}}</div><button @click="logout">Keluar</button></template>
+        <template v-else><input type="email" v-model="email" placeholder="Email" autocomplete="username"><input type="password" v-model="password" placeholder="Kata sandi" autocomplete="current-password" @keyup.enter="login"><button class="dark" @click="login">Masuk</button><button @click="view='home'">Lanjut tanpa login</button></template>
+        <div class="mute">{{syncStatus}}</div>
+      </div>
+    </section>
+
+    <section id="side" v-else :key="view">
       <template v-if="view=='skor'">
         <h1>Skor tryout</h1>
         <div class="tabs"><button v-for="(v,k) in SUBS" :key="k" :class="{dark:kind==k}" @click="setKind(k)">{{k}}</button></div>
@@ -55,11 +64,6 @@
       <template v-else-if="view=='peta'">
         <h1>Peta 2027</h1>
         <label class="card line" v-for="p in peta" :key="p[0]"><div><b>{{p[0]}}</b><div>{{p[1]}}</div></div><input type="checkbox" v-model="data.check['peta-'+p[0]]"></label>
-        <h2>Sinkronisasi</h2>
-        <div class="card form"><div>{{syncStatus}}</div>
-          <template v-if="user"><div>Masuk sebagai {{user.email}}</div><button @click="logout">Keluar</button></template>
-          <template v-else><input type="email" v-model="email" placeholder="Email" autocomplete="username"><input type="password" v-model="password" placeholder="Kata sandi" autocomplete="current-password" @keyup.enter="login"><button class="dark" @click="login">Masuk</button></template>
-        </div>
         <h2>Cadangan data</h2>
         <div class="card form"><button @click="backup">Unduh cadangan</button><label>Pulihkan cadangan <input type="file" accept=".json" @change="restore"></label></div>
       </template>
